@@ -1,6 +1,6 @@
 # TimeCapsule MVP — Implementation Spec
 
-**Status:** approved (29 November 2026) · **Date:** 29 November 2026 · **Scope:** Initial MVP (FR-01 – FR-07, BR-01 – BR-07, NFR-01 – NFR-04)
+**Status:** approved (29 November 2026; G-6 added the same day) · **Date:** 29 November 2026 · **Scope:** Initial MVP (FR-01 – FR-07, BR-01 – BR-07, NFR-01 – NFR-04)
 
 > **Read first. This spec says what to build. It does not say why.**
 > Sources, in order of precedence:
@@ -311,7 +311,7 @@ Profile photos SHALL be stored at `avatars/{user_id}/avatar.{ext}`, using the sa
 
 ### Requirement: Drafts are private and freely editable
 <!-- source: FR-02 · TPRD §6.3, §6.4, §7.2 -->
-An Owner SHALL create a Draft by inserting `capsules`, `capsule_recipients` and `messages` rows. A Draft and all of its content MUST be visible and changeable only by its Owner. A Draft MAY hold incomplete fields.
+An Owner SHALL create a Draft by inserting `capsules` and `messages` rows, plus a `capsule_recipients` row once a Recipient is given. A Draft and all of its content MUST be visible and changeable only by its Owner. A Draft MAY hold incomplete fields.
 
 #### Scenario: Recipient cannot see a Draft
 - **WHEN** a Draft is addressed to another user's verified email
@@ -349,6 +349,35 @@ A Capsule's Category SHALL be one of Personal, Celebration, Relationship or Othe
 - **WHEN** an Owner enters ` Me@Example.com ` under *Someone else* and their account email is `me@example.com`
 - **THEN** the form shows "That's your own email. Choose 'Myself' instead."
 - **AND** `seal_capsule` would return RECIPIENT_IS_OWNER
+
+### Requirement: Recipient is optional until sealing
+<!-- source: FR-02 · TPRD §5, §6.2, §6.3, §7.2 · G-6 decision (29 Nov 2026) -->
+A Draft MAY have no Recipient. The Recipient row SHALL exist only once *Myself* is chosen or both a name and a valid email are given, and the Owner MAY change or remove it while the Capsule is a Draft. Sealing without a Recipient MUST return MISSING_FIELDS listing `recipient`. A Draft MUST NOT be linked or visible to anyone but its Owner.
+
+#### Scenario: Save a Draft with no Recipient
+- **WHEN** an Owner saves a Draft with a title and Message but no Recipient
+- **THEN** the Draft is saved and has no Recipient row
+
+#### Scenario: Add the Recipient later
+- **WHEN** an Owner reopens that Draft and chooses *Someone else* with a name and email
+- **THEN** the Recipient is saved on the Draft
+
+#### Scenario: Change or remove the Recipient
+- **WHEN** an Owner switches a Draft's Recipient from *Someone else* to *Myself*, or clears it
+- **THEN** the Recipient row is updated, or removed
+
+#### Scenario: Seal without a Recipient
+- **WHEN** an Owner seals a Draft that has no Recipient
+- **THEN** `seal_capsule` returns MISSING_FIELDS with `recipient` in the detail
+- **AND** the Capsule stays a Draft
+
+#### Scenario: Half-filled Recipient
+- **WHEN** an Owner enters a name under *Someone else* but no email, and saves
+- **THEN** the rest of the Draft is saved, no Recipient row is created, and the email field shows an inline error
+
+#### Scenario: Addressed Draft is not shared
+- **WHEN** a Draft's Recipient email matches another verified account
+- **THEN** no linking happens and that account sees nothing until the Capsule is sealed
 
 ### Requirement: Text limits and live counter
 <!-- source: TPRD §9.2 · D-06 -->
@@ -967,7 +996,7 @@ Checked 29 Nov 2026. Decide each item before its module's first ticket starts.
 |---|---|
 | 00 Foundation | None (O-4 is decided inside the first ticket, per ADR-0004) |
 | 01 Auth and Profile | None |
-| 02 Capsule Creation | G-4 (Invite Message text), G-6 (Drafts with no Recipient yet) |
+| 02 Capsule Creation | G-4 (Invite Message text) |
 | 03 AI Messages | O-2 (model name), C-6 (BR-07 wording), G-2 (Home Time Zone change vs allowance) |
 | 04 Photos | None |
 | 05 Scheduling and Unlock | G-3 (`first_opened_at`: Owner or Recipient), G-7 (Locked view: name or email) |
@@ -1006,7 +1035,7 @@ Error findings A1–A8 from the final audit are resolved in Decisions › Error 
 | G-3 | **`first_opened_at` lives on `capsule_recipients`.** Nothing says whether the Owner's first view of a non-self Capsule should set it, or only the Recipient's | M-05 |
 | G-4 | **Invite Message text** has no exact wording or sign-up URL defined (only what it may and may not contain) | M-02 |
 | G-5 | **Notifications list pagination** is not specified, and neither is "mark all read" | M-06 |
-| G-6 | **Drafts with no Recipient yet.** `capsule_recipients` name and email are NOT NULL, so the row must be inserted only once both are entered. The editor flow for this is not described | M-02 |
+| G-6 | *Resolved 29 Nov 2026: Recipient is optional in a Draft and required to seal; see requirement "Recipient is optional until sealing".* | — |
 | G-7 | **Recipient shown on Capsule Details – Locked** (Req PRD §8.2). Nothing says whether a Linked Recipient sees their own email or only the name | M-05 |
 | G-8 | *Resolved 29 Nov 2026: see requirement "Avatar storage".* | — |
 | G-9 | *Closed: TPRD §7.7 itself defines Upcoming as `unlock_at − now() ≤ 30 days`.* | — |
