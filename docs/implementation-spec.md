@@ -1028,13 +1028,13 @@ Checked 29 Nov 2026. Decide each item before its module's first ticket starts.
 |---|---|
 | 00 Foundation | None (O-4 and O-5 are decided inside ticket #1) |
 | 01 Auth and Profile | None |
-| 02 Capsule Creation | G-4 (Invite Message text) |
-| 03 AI Messages | O-2 (model name), C-6 (BR-07 wording), G-2 (Home Time Zone change vs allowance) |
+| 02 Capsule Creation | None |
+| 03 AI Messages | None (O-2 blocks release only) |
 | 04 Photos | None |
-| 05 Scheduling and Unlock | G-3 (`first_opened_at`: Owner or Recipient), G-7 (Locked view: name or email) |
-| 06 Notifications | G-5 (list paging, mark-all) |
+| 05 Scheduling and Unlock | None |
+| 06 Notifications | None |
 | 07 Timeline | None |
-| Not blocking code | C-3 (stale Downloads copy), C-4 (GLOSSARY cover wording), O-1 (blocks release only), O-3 (blocks production setup only) |
+| Not blocking code | C-3 (stale Downloads copy), C-4 (GLOSSARY cover wording), O-1, O-2 (block release only), O-3 (blocks production setup only) |
 
 Error findings A1–A8 from the final audit are resolved in Decisions › Error mapping.
 
@@ -1043,7 +1043,7 @@ Error findings A1–A8 from the final audit are resolved in Decisions › Error 
 | # | Item | Blocks | Owner |
 |---|---|---|---|
 | O-1 | Confirm the strict reading of NFR-03 (every screen < 3 s, including the first cold visit) with the PRD approver | Release | Product |
-| O-2 | Exact OpenAI model name and pricing for `OPENAI_MODEL` | M-03 | Tech lead |
+| O-2 | *Deferred 30 Nov 2026: `OPENAI_MODEL` is an env setting, so M-03 can be built; the exact model and pricing are chosen before release.* | Release | Tech lead |
 | O-3 | Which free uptime monitor to use | Production setup | Tech lead |
 | O-4 | *Resolved 30 Nov 2026: class-based `Notifier` / `AsyncNotifier`, no code generation. See Decisions › Code structure.* | — | — |
 | O-5 | *Resolved 30 Nov 2026: a local Postgres (Postgres.app, or `backend/docker-compose.yml` with Postgres + Mailpit); a Postgres service container in CI. Tests read `DATABASE_URL`.* | — | — |
@@ -1057,19 +1057,19 @@ Error findings A1–A8 from the final audit are resolved in Decisions › Error 
 | C-3 | `~/Downloads/TimeCapsule_Technical_PRD.md` (26 Nov) differs from the repo's v1.3 | Two files | Retire or replace the Downloads copy so nobody builds from it |
 | C-4 | The Glossary defines a Capsule as "one Message and optional Photos" and does not mention a cover. FR-02 and `seal_capsule` require a cover to seal | GLOSSARY vs FR-02 / TPRD §7.2 | Decide whether to add the cover to the Glossary entry |
 | C-5 | *Closed: the Req PRD sets scope, so "log out" is in (requirement "Editable profile").* | — | — |
-| C-6 | BR-07 says "20 requests per day". TPRD counts only *successful* Generations (D-07, D-08). Recorded as approved in TPRD §1.1, but it changes the approved wording | BR-07 vs D-08 | Confirm the Req PRD approver accepts it |
+| C-6 | *Resolved 30 Nov 2026: the approver accepts counting only successful Generations (D-07, D-08); BR-07's "20 requests" reads as 20 successful Generations.* | — | — |
 
 ### Missing details
 
 | # | Gap | Affects |
 |---|---|---|
 | G-1 | *Resolved 29 Nov 2026: no account deletion in the MVP; see requirement "User deletion is blocked while linked to Capsules".* | — |
-| G-2 | **Home Time Zone change and the Daily AI Allowance.** Changing the Home Time Zone moves "today". Nothing says whether this can reset or shorten the allowance | M-03 |
-| G-3 | **`first_opened_at` lives on `capsule_recipients`.** Nothing says whether the Owner's first view of a non-self Capsule should set it, or only the Recipient's | M-05 |
-| G-4 | **Invite Message text** has no exact wording or sign-up URL defined (only what it may and may not contain) | M-02 |
-| G-5 | **Notifications list pagination** is not specified, and neither is "mark all read" | M-06 |
+| G-2 | *Resolved 30 Nov 2026: the allowance day follows the current Home Time Zone; a zone change may give a few extra Generations that day, accepted (cost stays capped).* | — |
+| G-3 | *Resolved 30 Nov 2026: only the Recipient's first view sets `first_opened_at`; an Owner viewing a Capsule addressed to someone else never sets it (Self-addressed: the Owner is the Recipient).* | — |
+| G-4 | *Resolved 30 Nov 2026: text is "Hi {recipientName}, I've sealed a TimeCapsule message for you. It will open on a date I picked. To read it when it opens, sign up with this email: {recipientEmail}" then the link `{appOrigin}/signup` and "— {ownerName}". The app origin comes from the running app, not config.* | — |
+| G-5 | *Resolved 30 Nov 2026: cursor paging, 20 per page, newest first, loaded on scroll; no "mark all read" in the MVP.* | — |
 | G-6 | *Resolved 29 Nov 2026: Recipient is optional in a Draft and required to seal; see requirement "Recipient is optional until sealing".* | — |
-| G-7 | **Recipient shown on Capsule Details – Locked** (Req PRD §8.2). Nothing says whether a Linked Recipient sees their own email or only the name | M-05 |
+| G-7 | *Resolved 30 Nov 2026: Locked view shows the Recipient's name only to a Linked Recipient; the Owner sees name and email.* | — |
 | G-8 | *Resolved 29 Nov 2026: see requirement "Avatar storage".* | — |
 | G-9 | *Closed: TPRD §7.7 itself defines Upcoming as `unlock_at − now() ≤ 30 days`.* | — |
 | G-10 | *Resolved 29 Nov 2026: keep TPRD order, safe to retry. See requirement "Permanent delete of a Sealed Capsule".* | — |
