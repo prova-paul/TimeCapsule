@@ -19,6 +19,7 @@ The backend is now a separate **NestJS** service; the Flutter app calls only its
 
 - **Access** rules run in one backend `CapsuleAccess` service with database `now()`; the `capsules_immutable` and `photos_limit` triggers and all constraints stay (ADR-0009).
 - **Auth** is the backend's own (ADR-0007); **files** live in Cloudflare R2, uploaded through the API (ADR-0008); **jobs** run in the backend with a `job_runs` table for `health`.
+- **Database** is PostgreSQL on Supabase, one project per environment, used only as a database through the session pooler (ADR-0012).
 - **Errors** use one shape and the codes in ADR-0010; see the note at the top of Decisions › Error mapping.
 - **Code layout** for each side: `frontend/CLAUDE.md` and `backend/CLAUDE.md`.
 
@@ -900,6 +901,7 @@ Most decisions come from Appendix A and the ADRs. Only the ones that shape the b
 
 ### Code structure
 
+> **Clean Architecture (30 Nov 2026, ADR-0011):** per feature, `domain/` (entities, abstract repository, pure rules), `data/` (dio repository, JSON mapping), `presentation/` (screens, widgets, notifiers), wired in a feature `providers.dart`. This replaces the four-layer list and the "no separate abstract interfaces" line below; imports, errors and the `core/` tree still apply.
 > **Backend change:** the `supabase/` part of the tree below is replaced by `backend/` (NestJS). The `lib/` tree now lives under `frontend/`. Repositories wrap `dio` calls to the API instead of `supabase_flutter`, and throw `AppError` mapped from the ADR-0010 codes.
 Decided 29 Nov 2026 (G-13, G-14). Source layers: TPRD §3 and ADR-0004.
 
@@ -907,7 +909,7 @@ Decided 29 Nov 2026 (G-13, G-14). Source layers: TPRD §3 and ADR-0004.
 - **Repositories are plain classes**, one `<Module>Repository` per feature, exposed by a provider. Tests override the provider with a fake that `implements` the class. There are no separate abstract interfaces.
 - **Imports:** a feature imports only `core/`, never another feature. Models used by two or more features live in `core/models/`.
 - **Errors:** repositories catch Supabase exceptions (`PostgrestException`, `FunctionException`, `StorageException`, `AuthException`, network errors) and throw one sealed `AppError` from `core/errors/`. Supabase types never leave `data/`. Controllers pass `AppError` through `AsyncValue`, and screens turn it into text. RPC error wire format: ADR-0005. Details in **Error mapping** below.
-- One notifier style throughout, fixed in the first ticket (ADR-0004). Declarative router with an auth guard. Public routes are Landing, Sign up, Log in, Forgot password, auth callback and Reset password (TPRD §3).
+- One notifier style throughout (ADR-0004, O-4 decided 30 Nov 2026): class-based `Notifier` / `AsyncNotifier` with `NotifierProvider` / `AsyncNotifierProvider`, written by hand, no `riverpod_generator` or `build_runner`. Declarative router with an auth guard. Public routes are Landing, Sign up, Log in, Forgot password, auth callback and Reset password (TPRD §3).
 
 ```
 lib/
@@ -1043,8 +1045,8 @@ Error findings A1–A8 from the final audit are resolved in Decisions › Error 
 | O-1 | Confirm the strict reading of NFR-03 (every screen < 3 s, including the first cold visit) with the PRD approver | Release | Product |
 | O-2 | Exact OpenAI model name and pricing for `OPENAI_MODEL` | M-03 | Tech lead |
 | O-3 | Which free uptime monitor to use | Production setup | Tech lead |
-| O-4 | Which Riverpod notifier style to use (deferred to the first ticket by ADR-0004) | First ticket | Tech lead |
-| O-5 | Backend test database setup (Docker Compose with Postgres and Mailpit, or Testcontainers) | Ticket #1 | Tech lead |
+| O-4 | *Resolved 30 Nov 2026: class-based `Notifier` / `AsyncNotifier`, no code generation. See Decisions › Code structure.* | — | — |
+| O-5 | *Resolved 30 Nov 2026: a local Postgres (Postgres.app, or `backend/docker-compose.yml` with Postgres + Mailpit); a Postgres service container in CI. Tests read `DATABASE_URL`.* | — | — |
 
 ### Conflicts between sources
 

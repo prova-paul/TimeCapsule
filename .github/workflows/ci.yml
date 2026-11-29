@@ -6,12 +6,53 @@ on:
   pull_request:
 
 jobs:
-  # Backend jobs are added in ticket #1 (NestJS skeleton).
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: timecapsule_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/timecapsule_test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Integration tests (real Postgres)
+        run: npm test
+
+      - name: openapi.json is up to date
+        run: |
+          npm run openapi
+          git diff --exit-code openapi.json || { echo "Run 'npm run openapi' and commit openapi.json"; exit 1; }
+
   frontend:
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: frontend
+    env:
+      # Hosts the CSP allows. Fallbacks keep PR runs green before the domain exists.
+      API_ORIGIN: ${{ vars.API_ORIGIN || 'https://api.example.test' }}
+      R2_ORIGIN: ${{ vars.R2_ORIGIN || 'https://r2.example.test' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -41,27 +82,32 @@ jobs:
 
       - name: Build holds no secret key
         run: |
-          if grep -rEl "JWT_SECRET|OPENAI_API_KEY|R2_SECRET|sk-[A-Za-z0-9]{20}" build/web; then
+          if grep -rEl "JWT_SECRET|OPENAI_API_KEY|R2_SECRET|DATABASE_URL|sk-[A-Za-z0-9]{20}" build/web; then
             echo "A secret key reached the web build"; exit 1
           fi
 
-      - name: End-to-end (local Cloudflare emulator)
-        working-directory: frontend/e2e
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
-          npm test
-
+      # Uploaded before the CSP hosts are filled in; the deploy fills its own.
       - uses: actions/upload-artifact@v4
         with:
           name: web-build
           path: frontend/build/web
 
+      - name: End-to-end (local Cloudflare emulator)
+        working-directory: frontend/e2e
+        run: |
+          ../scripts/fill-headers.sh ../build/web/_headers
+          npm ci
+          npx playwright install --with-deps chromium
+          npm test
+
   deploy-staging:
-    needs: frontend
+    needs: [backend, frontend]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: staging
+    env:
+      API_ORIGIN: ${{ vars.API_ORIGIN }}
+      R2_ORIGIN: ${{ vars.R2_ORIGIN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -76,14 +122,28 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/e2e/package-lock.json
 
-      - name: Deploy to Cloudflare Pages (staging)
+      # Render builds backend/Dockerfile; auto-deploy is off so only CI deploys.
+      - name: Deploy API to Render (staging)
+        run: curl -fsS -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}"
+
+      - name: Deploy web to Cloudflare Pages (staging)
         working-directory: frontend/e2e
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
+          ../scripts/fill-headers.sh ../build/web/_headers
           npm ci
           npx wrangler pages deploy ../build/web --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT }} --branch=main
+
+      # shortcut: passes as soon as any API version answers, not the new one; check the deployed commit when health reports it.
+      - name: API health answers
+        run: |
+          for i in $(seq 1 60); do
+            curl -fsS "$API_ORIGIN/health" && exit 0
+            sleep 10
+          done
+          echo "API health did not answer in 10 min"; exit 1
 
       - name: End-to-end against staging
         working-directory: frontend/e2e

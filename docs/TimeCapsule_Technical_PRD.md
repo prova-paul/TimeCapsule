@@ -25,7 +25,7 @@ On 29 November 2026 the backend moved from Supabase to a separate **NestJS** ser
 | `pg_cron` + `pg_net` + Vault; `cron.job_run_details` | `@nestjs/schedule` inside the backend, one Postgres advisory lock per job, each run recorded in a `job_runs` table that `health` reads | B-6 (29 Nov 2026) |
 | PostgREST error body (ADR-0005) | One shape `{ "error": { "code", "message", "details"? } }` from a global filter, with the project's own codes | ADR-0010 |
 | `supabase_flutter` in the app | `dio` and hand-written repositories against `backend/openapi.json` | 29 Nov 2026 |
-| Supabase projects (staging, production) | Render: always-on Docker service and Render Postgres per environment; frontend stays on Cloudflare Pages; app and API on subdomains of one owned domain | ADR-0006, ADR-0007 |
+| Supabase projects (staging, production) | Render: always-on Docker service per environment; PostgreSQL on Supabase, one project per environment, database only (ADR-0012); frontend stays on Cloudflare Pages; app and API on subdomains of one owned domain | ADR-0006, ADR-0007, ADR-0012 |
 | pgTAP and the Supabase CLI | Backend integration tests through the HTTP API against a real test Postgres; exact local setup is decided in ticket #1 | 29 Nov 2026 |
 | Client receives Supabase URL and anon key | Client receives only the public API base URL; CSP `connect-src` allows the API host, `img-src` the R2 host | ADR-0006 |
 
@@ -114,6 +114,8 @@ Figure 1. System Architecture
 | **CI/CD** | GitHub Actions | Pipeline in §11, with a manual approval gate before production |
 
 ## 3. Frontend (Flutter Web)
+
+> **ADR-0011:** layers are now domain / data / presentation per feature, with repositories behind a domain contract. The layer line below is the original.
 
 - **Layers:** screens/widgets → controllers (Riverpod notifiers) → repositories (wrap supabase_flutter) → models. Widgets must never call Supabase directly. Use **one** notifier style throughout, fixed in the first implementation ticket (ADR-0004).
 
