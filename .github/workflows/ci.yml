@@ -174,3 +174,52 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npm test
+
+  # D-19: production only after staging Playwright passes and a required reviewer approves the
+  # `production` environment (reviewers are set in GitHub › Settings › Environments).
+  deploy-production:
+    needs: deploy-staging
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      API_ORIGIN: ${{ vars.API_ORIGIN }}
+      R2_ORIGIN: ${{ vars.R2_ORIGIN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.7 # same as local; bump both together
+          cache: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      # Order (TPRD §11 through §0): schema, then API, then web.
+      - name: Migrate database (Supabase production)
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SUPABASE_CA_CERT: ${{ secrets.SUPABASE_CA_CERT }}
+        run: |
+          printf '%s\n' "$SUPABASE_CA_CERT" > /tmp/supabase-ca.crt
+          npm ci
+          npm run db:migrate
+
+      - name: Deploy API to Render (production)
+        run: curl -fsS -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}"
+
+      # The API base URL is compiled in, so production gets its own build.
+      - name: Build and deploy web to Cloudflare Pages (production)
+        working-directory: frontend
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          flutter build web --release --no-web-resources-cdn --dart-define=API_BASE_URL=${{ vars.API_BASE_URL }}
+          scripts/fill-headers.sh build/web/_headers
+          cd e2e && npm ci
+          npx wrangler pages deploy ../build/web --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT }} --branch=main
