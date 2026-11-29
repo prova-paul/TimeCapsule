@@ -75,6 +75,13 @@ jobs:
       - name: Unit and widget tests
         run: flutter test
 
+      # Goldens are Linux images; on a mismatch, the CI renders are the files to review and commit.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: golden-failures
+          path: frontend/test/**/failures/
+
       # Only the public API base URL reaches the client (spec: no client secrets).
       # CanvasKit is self-hosted so the CSP can stay limited to the app's own hosts.
       - name: Build web
