@@ -22,6 +22,7 @@ jobs:
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/timecapsule_test
+      CREATE_SUPABASE_ROLES: "1" # tests the ADR-0012 lockdown migration
     steps:
       - uses: actions/checkout@v4
 
@@ -122,6 +123,17 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/e2e/package-lock.json
+
+      # ADR-0012: schema first, against Supabase through the session pooler.
+      - name: Migrate database (Supabase staging)
+        working-directory: backend
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }} # ends in ?sslmode=verify-full&sslrootcert=/tmp/supabase-ca.crt
+          SUPABASE_CA_CERT: ${{ secrets.SUPABASE_CA_CERT }}
+        run: |
+          printf '%s\n' "$SUPABASE_CA_CERT" > /tmp/supabase-ca.crt
+          npm ci
+          npm run db:migrate
 
       # Render builds backend/Dockerfile; auto-deploy is off so only CI deploys.
       - name: Deploy API to Render (staging)
