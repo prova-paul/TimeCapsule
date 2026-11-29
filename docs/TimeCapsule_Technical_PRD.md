@@ -1,12 +1,35 @@
 # Technical Product Requirements Document (Technical PRD) – MVP
 
-**Version:** 1.3 \| **Date:** 29 November 2026 \| **Scope:** Initial MVP
+**Version:** 2.0 \| **Date:** 29 November 2026 (v2.0: backend moved from Supabase to NestJS, see §0) \| **Scope:** Initial MVP
 
 **Source:** TimeCapsule PRD – MVP v1.0 (17 November 2026), plus the resolved decisions in Appendix A, `GLOSSARY.md` and `docs/adr/`
 
-**Audience:** Flutter developers, Supabase developers, QA engineers, technical leads
+**Audience:** Flutter developers, NestJS developers, QA engineers, technical leads
 
 This document explains **how** to build what the Requirement PRD describes. Requirement IDs (FR, BR, NFR) refer to the Requirement PRD. Decision IDs (D-01 … D-23) refer to Appendix A. Domain terms (**Owner**, **Linked Recipient**, **Unlock Moment** …) are defined in `GLOSSARY.md`. Items still open are listed in §13.
+
+## 0. Backend change in v2.0 (read first)
+
+On 29 November 2026 the backend moved from Supabase to a separate **NestJS** service (ADR-0006 – ADR-0010). Product behaviour, business rules, the data model (§5) and every user-facing text are **unchanged**. Where a later section names a Supabase mechanism, read it through this table: the **rule stays**, only **where it runs** changes. Earlier text is kept for history.
+
+| v1.3 (Supabase) | v2.0 (NestJS) | Decision |
+|---|---|---|
+| Supabase Auth (sign-up, verify, login, reset, JWT) | NestJS auth: argon2id hashes, 15-min access token in memory, 30-day rotating refresh token in an `HttpOnly` `SameSite=Strict` cookie, hashed single-use verify (24 h) and reset (1 h) links, rate-limited routes | ADR-0007 |
+| Supabase Auth emails | SMTP (Mailpit locally, Resend on staging and production). Recipients are still never emailed | ADR-0001, ADR-0007 |
+| PostgREST tables and RPCs (`seal_capsule`, `mark_capsule_opened`, `mark_notification_read`, `server_time`) | NestJS REST endpoints with the same behaviour and error codes; paths and bodies in the committed `backend/openapi.json` | ADR-0006 |
+| Edge Functions (`generate-message`, `delete-capsule`, `cleanup-orphan-files`, `health`) | NestJS routes and services with the same contracts; `health` stays unauthenticated | ADR-0006 |
+| RLS, column privileges, security-definer helpers (`is_capsule_member`, `can_read_content`) | One `CapsuleAccess` service with the same rules, database `now()` as the only clock, auth guard on every route except sign-up, login, verify, reset and health, request bodies limited to client-writable fields | ADR-0009 |
+| Triggers `capsules_immutable`, `photos_limit`, check constraints, foreign keys | **Kept** in PostgreSQL as a backstop | ADR-0009 |
+| Triggers `handle_new_user`, recipient linking, email normalisation | Done by backend services at sign-up, verification and sealing (normalising may stay a trigger) | ADR-0006 |
+| Supabase Storage buckets, Storage RLS, signed URLs | One private Cloudflare R2 bucket per environment with per-kind prefixes; uploads go through the API, which checks owner, Draft, real file type, size and the 30-Photo limit; reads use 1-hour pre-signed URLs issued after the access check | ADR-0008 |
+| `pg_cron` + `pg_net` + Vault; `cron.job_run_details` | `@nestjs/schedule` inside the backend, one Postgres advisory lock per job, each run recorded in a `job_runs` table that `health` reads | B-6 (29 Nov 2026) |
+| PostgREST error body (ADR-0005) | One shape `{ "error": { "code", "message", "details"? } }` from a global filter, with the project's own codes | ADR-0010 |
+| `supabase_flutter` in the app | `dio` and hand-written repositories against `backend/openapi.json` | 29 Nov 2026 |
+| Supabase projects (staging, production) | Render: always-on Docker service and Render Postgres per environment; frontend stays on Cloudflare Pages; app and API on subdomains of one owned domain | ADR-0006, ADR-0007 |
+| pgTAP and the Supabase CLI | Backend integration tests through the HTTP API against a real test Postgres; exact local setup is decided in ticket #1 | 29 Nov 2026 |
+| Client receives Supabase URL and anon key | Client receives only the public API base URL; CSP `connect-src` allows the API host, `img-src` the R2 host | ADR-0006 |
+
+Code layout for each side is in `frontend/CLAUDE.md` and `backend/CLAUDE.md`.
 
 ## 1. Overview
 
@@ -38,6 +61,8 @@ These do not change the Requirement PRD; they record how it is interpreted and t
 | NFR-03 "screens load within 3 s" | Read strictly: every screen, including the first cold visit (confirmation pending, §13) | D-13 |
 
 ## 2. System Architecture
+
+> **v2.0:** Supabase mechanisms named in this section are replaced as listed in §0. The rules themselves are unchanged.
 
 ```mermaid
 flowchart TB
@@ -111,6 +136,8 @@ Figure 1. System Architecture
 
 ## 4. Backend Components
 
+> **v2.0:** Supabase mechanisms named in this section are replaced as listed in §0. The rules themselves are unchanged.
+
 | **Type** | **Name** | **Purpose** |
 |----|----|----|
 | **RPC** | seal_capsule | Validate and seal a draft in one transaction (§7.2) |
@@ -178,6 +205,8 @@ Figure 2. Data Model
 - The Requirement PRD allows many messages per capsule and the schema keeps that; the MVP editor writes exactly one.
 
 ## 6. Authentication and Access Control
+
+> **v2.0:** Supabase mechanisms named in this section are replaced as listed in §0. The rules themselves are unchanged.
 
 ### 6.1 Authentication (FR-01, NFR-01)
 
@@ -250,6 +279,8 @@ Figure 3. Capsule lifecycle (stored status: Draft or Sealed; Locked/Unlocked is 
 capsules_immutable rejects any update of a row whose current status is not draft. seal_capsule changes a draft (allowed) and is the only writer of the protected columns. Deletion is not guarded by the trigger: RLS limits owners to deleting drafts, and delete-capsule uses the service role (ADR-0003).
 
 ## 7. Module Implementation
+
+> **v2.0:** Supabase mechanisms named in this section are replaced as listed in §0. The rules themselves are unchanged.
 
 The build order comes from the implementation tickets, not from this table.
 
@@ -414,6 +445,8 @@ All buckets are private, allow only JPEG/PNG/WebP, and limit files to 10 MB. Sto
 
 ## 8. Service Contracts
 
+> **v2.0:** Supabase mechanisms named in this section are replaced as listed in §0. The rules themselves are unchanged.
+
 The client uses supabase_flutter for Auth, table and view access under RLS, Storage uploads and batch signed URLs, RPCs and Edge Functions. All calls use HTTPS with the user's JWT, except health. Errors return { "error": { "code", "message" } }. Edge Function CORS allows only the app's domains.
 
 | **Service** | **Request** | **Success** | **Errors** |
@@ -429,6 +462,8 @@ The client uses supabase_flutter for Auth, table and view access under RLS, Stor
 | **notifications** | select with capsules(title, opening_date) | Notification list | – |
 
 ## 9. Security, Validation and Errors
+
+> **v2.0:** Supabase mechanisms named in this section are replaced as listed in §0. The rules themselves are unchanged.
 
 **Security (NFR-01, NFR-02):** HTTPS with HSTS and a Content Security Policy allowing only the app and Supabase domains, set in the Cloudflare Pages `_headers` file kept in the repository; RLS deny-by-default on every table and bucket; column privileges on protected columns; client gets only URL and anon key via --dart-define; security definer functions set search_path and check auth.uid(); hidden capsules return empty or 404 without revealing they exist; Supabase Auth rate limits plus the Daily AI Allowance; never log capsule content.
 
@@ -478,6 +513,8 @@ A character counter appears once a field reaches 80% of its limit.
 
 ## 11. Testing and Deployment
 
+> **v2.0:** Supabase mechanisms named in this section are replaced as listed in §0. The rules themselves are unchanged.
+
 **Accessibility:** call SemanticsBinding.instance.ensureSemantics() at start-up and add Semantics labels to key widgets so Playwright can select by role and name.
 
 | **Module** | **Playwright scenarios** |
@@ -504,6 +541,8 @@ A character counter appears once a field reaches 80% of its limit.
 - **Pipeline (GitHub Actions, D-19):** analyse + unit tests + pgTAP → staging deploy → Playwright → manual approval (GitHub Environment "production" with a required reviewer) → production. Staging and production secrets live in separate GitHub Environments.
 
 ## 12. Business Rule Enforcement
+
+> **v2.0:** Supabase mechanisms named in this section are replaced as listed in §0. The rules themselves are unchanged.
 
 | **Rule** | **Enforced by** |
 |----|----|

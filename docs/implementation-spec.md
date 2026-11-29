@@ -1,17 +1,26 @@
 # TimeCapsule MVP — Implementation Spec
 
-**Status:** approved (29 November 2026; G-6 added the same day) · **Date:** 29 November 2026 · **Scope:** Initial MVP (FR-01 – FR-07, BR-01 – BR-07, NFR-01 – NFR-04)
+**Status:** approved (29 November 2026; G-6 added the same day; backend moved to NestJS the same day, see § Backend change) · **Date:** 29 November 2026 · **Scope:** Initial MVP (FR-01 – FR-07, BR-01 – BR-07, NFR-01 – NFR-04)
 
 > **Read first. This spec says what to build. It does not say why.**
 > Sources, in order of precedence:
-> 1. `TimeCapsule_Technical_PRD.md` **v1.3** (29 Nov 2026) at the repo root, including Appendix A (D-01 – D-28)
-> 2. `docs/adr/0001` – `0005`
+> 1. `docs/TimeCapsule_Technical_PRD.md` **v2.0** (29 Nov 2026), including §0 (backend change) and Appendix A (D-01 – D-28)
+> 2. `docs/adr/0001` – `0010` (0003 and 0005 are superseded by 0009 and 0010)
 > 3. `GLOSSARY.md`: use its terms exactly, and never the *Avoid* words
-> 4. `TimeCapsule_PRD.md` (the Requirement PRD, read-only), for the FR, BR and NFR IDs
+> 4. `docs/TimeCapsule_PRD.md` (the Requirement PRD, v1.1), for the FR, BR and NFR IDs
 >
 > Source tags: `TPRD §n` = Technical PRD section · `D-nn` = Appendix A decision · `ADR-nnnn` · `FR/BR/NFR-nn` = Requirement PRD.
 > The older copy in `~/Downloads/TimeCapsule_Technical_PRD.md` (26 Nov) is out of date. Do not use it.
 > Open points are in [§ Unresolved decisions, gaps and conflicts](#unresolved-decisions-gaps-and-conflicts). They are not settled here.
+
+## Backend change (29 Nov 2026)
+
+The backend is now a separate **NestJS** service; the Flutter app calls only its HTTP API. **Every requirement and scenario below keeps its behaviour.** Where one names a Supabase mechanism (RLS, column privileges, RPC, PostgREST, Edge Function, Storage bucket, `pg_cron`/`pg_net`/Vault, pgTAP, Supabase Auth), apply the replacement in TPRD §0. In short:
+
+- **Access** rules run in one backend `CapsuleAccess` service with database `now()`; the `capsules_immutable` and `photos_limit` triggers and all constraints stay (ADR-0009).
+- **Auth** is the backend's own (ADR-0007); **files** live in Cloudflare R2, uploaded through the API (ADR-0008); **jobs** run in the backend with a `job_runs` table for `health`.
+- **Errors** use one shape and the codes in ADR-0010; see the note at the top of Decisions › Error mapping.
+- **Code layout** for each side: `frontend/CLAUDE.md` and `backend/CLAUDE.md`.
 
 ## Why
 
@@ -58,6 +67,10 @@ TimeCapsule lets an **Owner** seal a **Message** and **Photos** into a **Capsule
 - A custom backend server (TPRD §1).
 
 ## Test seams
+
+**Workflow (decided 29 Nov 2026, frontend and backend alike): strict TDD, one ticket at a time.** For each small behaviour, write the test first, run it and confirm it fails for the expected reason, then write only enough code to pass it. Write only the tests the current ticket needs, never test files for later tickets, and fix every failure before the part counts as done. There is no separate testing phase. After each part, update that side's `progress.md` with what was built, the tests added and their status. Full rule: `frontend/CLAUDE.md`, `backend/CLAUDE.md`.
+
+> Seams 1 and 2 below describe the old Supabase backend. With NestJS both become **backend integration tests through the HTTP API against a real test Postgres**, with OpenAI, email and R2 faked at their boundary (`backend/CLAUDE.md`). The time helper becomes a test-only fixture that moves `unlock_at`.
 
 Test at the highest seam that sees the behaviour. There are three:
 
@@ -886,6 +899,8 @@ Features SHALL use the shared StatusBadge, Countdown, CapsuleCard, ConfirmDialog
 Most decisions come from Appendix A and the ADRs. Only the ones that shape the build are listed here.
 
 ### Code structure
+
+> **Backend change:** the `supabase/` part of the tree below is replaced by `backend/` (NestJS). The `lib/` tree now lives under `frontend/`. Repositories wrap `dio` calls to the API instead of `supabase_flutter`, and throw `AppError` mapped from the ADR-0010 codes.
 Decided 29 Nov 2026 (G-13, G-14). Source layers: TPRD §3 and ADR-0004.
 
 - **Four layers, no use-case layer:** widgets → Riverpod controllers → repositories (wrapping `supabase_flutter`) → models. Widgets never call Supabase. Business rules stay in the database and Edge Functions.
@@ -924,6 +939,21 @@ supabase/
 ```
 
 ### Error mapping
+
+> **Backend change (ADR-0010):** the API now returns `{ "error": { "code", "message", "details"? } }` with its own codes, and the client maps **by code only**. Behaviour and user texts in the table below are unchanged; only the source column changes:
+>
+> | Old source · code | New API code |
+> |---|---|
+> | postgrest `23514` check violation | `VALIDATION` with `details.fields` (the backend maps the `ck_…` name) |
+> | postgrest `42501`, empty read, 0-row write re-checked as missing; function 403 | `CAPSULE_NOT_FOUND` (404) |
+> | postgrest/function codes (`MISSING_FIELDS`, `NOT_DRAFT`, `PHOTO_LIMIT_REACHED`, `AI_LIMIT_REACHED`, …) | Same code, now in the API body |
+> | storage 413 / 415 | `FILE_TOO_LARGE` / `FILE_TYPE_NOT_ALLOWED` |
+> | auth `email_not_confirmed` | `EMAIL_NOT_VERIFIED` |
+> | auth `invalid_credentials` | `INVALID_CREDENTIALS` |
+> | auth `otp_expired`, `flow_state_expired` | `LINK_EXPIRED` |
+> | auth `over_request_rate_limit`, `over_email_send_rate_limit` | `AUTH_RATE_LIMITED` (never shown as the AI limit) |
+> | auth `weak_password` / `same_password` | `WEAK_PASSWORD` / `SAME_PASSWORD` |
+> | auth `session_expired`, `refresh_token_not_found` | `SESSION_EXPIRED` |
 Decided 29 Nov 2026 (A1–A8). Sources: TPRD §8, §9, §9.2, ADR-0005, and Supabase's own Auth error codes.
 
 **Rule:** map by **(source, code)**, never by HTTP status alone. Sources are `postgrest`, `function`, `storage`, `auth` and `network`. Status is used only where no code exists (Storage 413/415, network).
@@ -994,7 +1024,7 @@ Checked 29 Nov 2026. Decide each item before its module's first ticket starts.
 
 | Module | Open items that block it |
 |---|---|
-| 00 Foundation | None (O-4 is decided inside the first ticket, per ADR-0004) |
+| 00 Foundation | None (O-4 and O-5 are decided inside ticket #1) |
 | 01 Auth and Profile | None |
 | 02 Capsule Creation | G-4 (Invite Message text) |
 | 03 AI Messages | O-2 (model name), C-6 (BR-07 wording), G-2 (Home Time Zone change vs allowance) |
@@ -1014,6 +1044,7 @@ Error findings A1–A8 from the final audit are resolved in Decisions › Error 
 | O-2 | Exact OpenAI model name and pricing for `OPENAI_MODEL` | M-03 | Tech lead |
 | O-3 | Which free uptime monitor to use | Production setup | Tech lead |
 | O-4 | Which Riverpod notifier style to use (deferred to the first ticket by ADR-0004) | First ticket | Tech lead |
+| O-5 | Backend test database setup (Docker Compose with Postgres and Mailpit, or Testcontainers) | Ticket #1 | Tech lead |
 
 ### Conflicts between sources
 

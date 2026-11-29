@@ -1,6 +1,6 @@
 # Product Requirements Document (PRD) – MVP
 
-**Version:** 1.0 (draft for review) \| **Date:** 17 November 2026 \| **Scope:** Initial MVP \| **Source:** TimeCapsule Project Plan
+**Version:** 1.1 \| **Date:** 17 November 2026, backend stack amended 29 November 2026 (ADR-0006 – ADR-0010) \| **Scope:** Initial MVP \| **Source:** TimeCapsule Project Plan
 
 ## 1. Product Overview
 
@@ -19,10 +19,10 @@
 | **Component** | **Technology** | **Role in the product** |
 |----|----|----|
 | **Frontend** | Flutter | Responsive web application for mobile, tablet, and desktop browsers |
-| **Backend** | Supabase | Business logic, access control, and scheduled jobs |
-| **Database** | Supabase PostgreSQL | Users, capsules, messages, photos, and notification records |
-| **Authentication** | Supabase Auth | Registration, login, email verification, and password recovery |
-| **File Storage** | Supabase Storage | Private storage for cover images, photos, and profile pictures |
+| **Backend** | NestJS | Business logic, access control, and scheduled jobs |
+| **Database** | PostgreSQL | Users, capsules, messages, photos, and notification records |
+| **Authentication** | NestJS (built-in) | Registration, login, email verification, and password recovery |
+| **File Storage** | Cloudflare R2 | Private storage for cover images, photos, and profile pictures |
 | **AI Integration** | OpenAI API | Personalized message generation |
 | **Testing** | Playwright | End-to-end testing of user workflows |
 | **Deployment** | Cloud Hosting | Hosting of the Flutter web build |
@@ -216,7 +216,7 @@
 
 | **ID** | **Category** | **Requirement** |
 |----|----|----|
-| **NFR-01** | Security | All traffic uses HTTPS. Passwords are managed only by Supabase Auth, and the OpenAI API key stays on the backend. |
+| **NFR-01** | Security | All traffic uses HTTPS. Passwords are stored only as secure hashes by the backend, and the OpenAI API key stays on the backend. |
 | **NFR-02** | Privacy | Access rules on every table and storage bucket let only the owner and recipient see a capsule, and sealed content stays hidden until unlock. |
 | **NFR-03** | Performance | Screens load within 3 seconds on a 20 Mbps connection, and 95% of AI requests complete within 15 seconds. |
 | **NFR-04** | Responsiveness | Layouts work from 360 px to 1920 px on the latest two versions of Chrome, Safari, Edge, and Firefox. |
