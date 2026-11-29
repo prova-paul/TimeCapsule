@@ -157,10 +157,12 @@ jobs:
           npx wrangler pages deploy ../build/web --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT }} --branch=main
 
       # shortcut: passes as soon as any API version answers, not the new one; check the deployed commit when health reports it.
+      # 503 "stale" still means the API is up: a fresh database has no job runs yet (D-15).
       - name: API health answers
         run: |
           for i in $(seq 1 60); do
-            curl -fsS "$API_ORIGIN/health" && exit 0
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$API_ORIGIN/health")
+            if [ "$code" = 200 ] || [ "$code" = 503 ]; then exit 0; fi
             sleep 10
           done
           echo "API health did not answer in 10 min"; exit 1
