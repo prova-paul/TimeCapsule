@@ -570,6 +570,8 @@ A character counter appears once a field reaches 80% of its limit.
 
 ## 14. Visual Design System – Soft Rose & Ivory
 
+> **Superseded (30 Nov 2026, [ADR-0014](adr/0014-rose-and-midnight-replaces-soft-rose-and-ivory.md)):** the visual source of truth is now [`docs/design/redesign-design-system.md`](design/redesign-design-system.md) ("Rose & Midnight"). This section is kept for history. The app's theme and its tests still follow it until the redesign tickets are built.
+
 **Direction (approved):** premium, minimal, elegant and emotionally warm. Warm ivory backgrounds, dusty rose for primary actions and selection, deep plum for headings and important text, blush pink for subtle surfaces, muted peach used sparingly for decoration. Rounded cards, subtle shadows, generous whitespace, clean typography. No heavy gradients, decorative clutter or playful styling. **Light mode only** for the MVP (D-27); every value below is a token so a dark theme can be added later without touching components.
 
 All tokens live in one theme file and are the only place colours, sizes and fonts are defined. Widgets never use raw hex values or literal sizes.

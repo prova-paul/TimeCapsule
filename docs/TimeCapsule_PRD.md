@@ -223,6 +223,8 @@
 
 ## 8. UI/UX Requirements and Main Screens
 
+> **Visual redesign accepted (30 Nov 2026, [ADR-0014](adr/0014-rose-and-midnight-replaces-soft-rose-and-ivory.md)):** [`docs/design/redesign-design-system.md`](design/redesign-design-system.md) ("Rose & Midnight") gives the look for every screen below, plus a splash screen. It keeps every requirement in this section and in §4–§7. Its § 10 records 25 decisions; none adds product scope.
+
 ### 8.1 UI/UX Principles
 
 - A warm, calm visual style that supports the emotional nature of the product, with a consistent colour, typography, and component system.
