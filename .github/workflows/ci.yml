@@ -22,7 +22,7 @@ jobs:
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/timecapsule_test
-      CREATE_SUPABASE_ROLES: "1" # tests the ADR-0012 lockdown migration
+      CREATE_SUPABASE_ROLES: "1" # proves the ADR-0012 lockdown migration still works if Supabase is chosen later
     steps:
       - uses: actions/checkout@v4
 
@@ -51,7 +51,7 @@ jobs:
       run:
         working-directory: frontend
     env:
-      # Hosts the CSP allows. Fallbacks keep PR runs green before the domain exists.
+      # Hosts the CSP allows in the emulated build; placeholders until hosting exists (ADR-0013).
       API_ORIGIN: ${{ vars.API_ORIGIN || 'https://api.example.test' }}
       R2_ORIGIN: ${{ vars.R2_ORIGIN || 'https://r2.example.test' }}
     steps:
@@ -87,19 +87,13 @@ jobs:
       - name: Build web
         run: >
           flutter build web --release --no-web-resources-cdn
-          --dart-define=API_BASE_URL=${{ vars.API_BASE_URL }}
+          --dart-define=API_BASE_URL=${{ vars.API_BASE_URL || 'http://localhost:3000' }}
 
       - name: Build holds no secret key
         run: |
           if grep -rEl "JWT_SECRET|OPENAI_API_KEY|R2_SECRET|DATABASE_URL|sk-[A-Za-z0-9]{20}" build/web; then
             echo "A secret key reached the web build"; exit 1
           fi
-
-      # Uploaded before the CSP hosts are filled in; the deploy fills its own.
-      - uses: actions/upload-artifact@v4
-        with:
-          name: web-build
-          path: frontend/build/web
 
       - name: End-to-end (local Cloudflare emulator)
         working-directory: frontend/e2e
@@ -109,117 +103,5 @@ jobs:
           npx playwright install --with-deps chromium
           npm test
 
-  deploy-staging:
-    needs: [backend, frontend]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    environment: staging
-    env:
-      API_ORIGIN: ${{ vars.API_ORIGIN }}
-      R2_ORIGIN: ${{ vars.R2_ORIGIN }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: web-build
-          path: frontend/build/web
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/e2e/package-lock.json
-
-      # ADR-0012: schema first, against Supabase through the session pooler.
-      - name: Migrate database (Supabase staging)
-        working-directory: backend
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }} # ends in ?sslmode=verify-full&sslrootcert=/tmp/supabase-ca.crt
-          SUPABASE_CA_CERT: ${{ secrets.SUPABASE_CA_CERT }}
-        run: |
-          printf '%s\n' "$SUPABASE_CA_CERT" > /tmp/supabase-ca.crt
-          npm ci
-          npm run db:migrate
-
-      # Render builds backend/Dockerfile; auto-deploy is off so only CI deploys.
-      - name: Deploy API to Render (staging)
-        run: curl -fsS -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}"
-
-      - name: Deploy web to Cloudflare Pages (staging)
-        working-directory: frontend/e2e
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          ../scripts/fill-headers.sh ../build/web/_headers
-          npm ci
-          npx wrangler pages deploy ../build/web --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT }} --branch=main
-
-      # shortcut: passes as soon as any API version answers, not the new one; check the deployed commit when health reports it.
-      # 503 "stale" still means the API is up: a fresh database has no job runs yet (D-15).
-      - name: API health answers
-        run: |
-          for i in $(seq 1 60); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' "$API_ORIGIN/health")
-            if [ "$code" = 200 ] || [ "$code" = 503 ]; then exit 0; fi
-            sleep 10
-          done
-          echo "API health did not answer in 10 min"; exit 1
-
-      - name: End-to-end against staging
-        working-directory: frontend/e2e
-        env:
-          E2E_BASE_URL: ${{ vars.STAGING_URL }}
-        run: |
-          npx playwright install --with-deps chromium
-          npm test
-
-  # D-19: production only after staging Playwright passes and a required reviewer approves the
-  # `production` environment (reviewers are set in GitHub › Settings › Environments).
-  deploy-production:
-    needs: deploy-staging
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    environment: production
-    env:
-      API_ORIGIN: ${{ vars.API_ORIGIN }}
-      R2_ORIGIN: ${{ vars.R2_ORIGIN }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          flutter-version: 3.47.7 # same as local; bump both together
-          cache: true
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-
-      # Order (TPRD §11 through §0): schema, then API, then web.
-      - name: Migrate database (Supabase production)
-        working-directory: backend
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          SUPABASE_CA_CERT: ${{ secrets.SUPABASE_CA_CERT }}
-        run: |
-          printf '%s\n' "$SUPABASE_CA_CERT" > /tmp/supabase-ca.crt
-          npm ci
-          npm run db:migrate
-
-      - name: Deploy API to Render (production)
-        run: curl -fsS -X POST "${{ secrets.RENDER_DEPLOY_HOOK_URL }}"
-
-      # The API base URL is compiled in, so production gets its own build.
-      - name: Build and deploy web to Cloudflare Pages (production)
-        working-directory: frontend
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          flutter build web --release --no-web-resources-cdn --dart-define=API_BASE_URL=${{ vars.API_BASE_URL }}
-          scripts/fill-headers.sh build/web/_headers
-          cd e2e && npm ci
-          npx wrangler pages deploy ../build/web --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT }} --branch=main
+  # ADR-0013: no deploy jobs while the MVP runs on localhost only. The staging and
+  # production jobs (Render, Cloudflare Pages, Supabase) return with hosting; see git history.

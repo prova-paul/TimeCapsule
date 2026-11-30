@@ -1,5 +1,7 @@
 # Supabase as managed PostgreSQL only
 
+Deferred by ADR-0013: the MVP uses local PostgreSQL only. This ADR describes the planned host once hosting is back in scope.
+
 Partly supersedes ADR-0006: the NestJS + Drizzle choice stands, but the database is hosted on Supabase instead of Render Postgres. The API stays an always-on Docker service on Render. Supabase is used **only as PostgreSQL**: no Supabase Auth, Data API (PostgREST), Storage, Edge Functions or Realtime. Those stay replaced by ADR-0007 – ADR-0009.
 
 - One Supabase project per environment (staging, production). Development and tests use a local Postgres (Postgres.app or `backend/docker-compose.yml`), never Supabase.

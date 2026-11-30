@@ -13,13 +13,17 @@
 > The older copy in `~/Downloads/TimeCapsule_Technical_PRD.md` (26 Nov) is out of date. Do not use it.
 > Open points are in [§ Unresolved decisions, gaps and conflicts](#unresolved-decisions-gaps-and-conflicts). They are not settled here.
 
+## Scope change: localhost-only MVP (30 Nov 2026)
+
+The MVP is built and tested on localhost only (ADR-0013). Requirements that name staging, production, Render, Cloudflare Pages, Resend or a Supabase project keep their rule but are **deferred** until hosting returns to scope; until then they apply to the local setup as noted inline. Locally: Flutter web on `localhost:8788`, NestJS on `localhost:3000`, local PostgreSQL, Mailpit, files on disk behind signed URLs, and a marked local sample text when no OpenAI key is set.
+
 ## Backend change (29 Nov 2026)
 
 The backend is now a separate **NestJS** service; the Flutter app calls only its HTTP API. **Every requirement and scenario below keeps its behaviour.** Where one names a Supabase mechanism (RLS, column privileges, RPC, PostgREST, Edge Function, Storage bucket, `pg_cron`/`pg_net`/Vault, pgTAP, Supabase Auth), apply the replacement in TPRD §0. In short:
 
 - **Access** rules run in one backend `CapsuleAccess` service with database `now()`; the `capsules_immutable` and `photos_limit` triggers and all constraints stay (ADR-0009).
 - **Auth** is the backend's own (ADR-0007); **files** live in Cloudflare R2, uploaded through the API (ADR-0008); **jobs** run in the backend with a `job_runs` table for `health`.
-- **Database** is PostgreSQL on Supabase, one project per environment, used only as a database through the session pooler (ADR-0012).
+- **Database** is local PostgreSQL for the MVP (ADR-0013). Supabase, used only as a database through the session pooler, is the planned host once hosting is in scope (ADR-0012); migrations must keep running on plain PostgreSQL.
 - **Errors** use one shape and the codes in ADR-0010; see the note at the top of Decisions › Error mapping.
 - **Code layout** for each side: `frontend/CLAUDE.md` and `backend/CLAUDE.md`.
 
@@ -165,7 +169,7 @@ The system SHALL expose an unauthenticated `health` Edge Function. It SHALL retu
 
 ### Requirement: Cold-load performance budget
 <!-- source: TPRD §10, §11 · NFR-03 · D-13 -->
-Every screen SHALL be interactive within 3 s on a 20 Mbps connection, including the first cold visit. A Playwright test MUST measure this on the staging build from the first implementation ticket, and MUST stay in the pipeline permanently.
+Every screen SHALL be interactive within 3 s on a 20 Mbps connection, including the first cold visit. A Playwright test MUST measure this on the staging build from the first implementation ticket, and MUST stay in the pipeline permanently. *MVP (ADR-0013): measured on the release build served by the local emulator; the staging measurement is deferred.*
 
 #### Scenario: Throttled cold load
 - **WHEN** the staging build is loaded cold at 20 Mbps
@@ -182,6 +186,8 @@ Layouts SHALL work from 360 px to 1920 px on the latest two versions of Chrome, 
 ### Requirement: Delivery pipeline with production gate
 <!-- source: TPRD §11 · D-19 -->
 The system SHALL deploy through GitHub Actions in this order: analyse + unit tests + pgTAP → staging deploy → Playwright → manual approval → production. Local, staging and production MUST be separate Supabase projects and separate Cloudflare Pages projects, with secrets kept in separate GitHub Environments. Auth settings, bucket limits and `_headers` MUST be kept in the repository.
+
+*MVP (ADR-0013): deferred. CI runs analyse, tests and local Playwright only; there is no staging or production deploy.*
 
 #### Scenario: Production needs a reviewer
 - **WHEN** staging Playwright passes

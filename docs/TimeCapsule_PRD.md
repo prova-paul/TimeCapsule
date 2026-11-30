@@ -22,10 +22,10 @@
 | **Backend** | NestJS | Business logic, access control, and scheduled jobs |
 | **Database** | PostgreSQL | Users, capsules, messages, photos, and notification records |
 | **Authentication** | NestJS (built-in) | Registration, login, email verification, and password recovery |
-| **File Storage** | Cloudflare R2 | Private storage for cover images, photos, and profile pictures |
+| **File Storage** | Cloudflare R2 (local disk during the MVP) | Private storage for cover images, photos, and profile pictures |
 | **AI Integration** | OpenAI API | Personalized message generation |
 | **Testing** | Playwright | End-to-end testing of user workflows |
-| **Deployment** | Cloud Hosting | Hosting of the Flutter web build |
+| **Deployment** | Localhost only for the MVP | The app, API, PostgreSQL and Mailpit run on one machine; cloud hosting is a later step (ADR-0013) |
 
 ## 2. Problem Statement and Goals
 

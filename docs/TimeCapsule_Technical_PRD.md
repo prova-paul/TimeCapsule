@@ -8,6 +8,10 @@
 
 This document explains **how** to build what the Requirement PRD describes. Requirement IDs (FR, BR, NFR) refer to the Requirement PRD. Decision IDs (D-01 … D-23) refer to Appendix A. Domain terms (**Owner**, **Linked Recipient**, **Unlock Moment** …) are defined in `GLOSSARY.md`. Items still open are listed in §13.
 
+## Scope change: localhost-only MVP (30 Nov 2026, read first)
+
+The MVP is developed and tested on localhost only (ADR-0013). Wherever this document names staging, production, Render, Cloudflare Pages, Resend, Supabase projects or a deploy step, that part is **deferred**, not deleted. Locally: Flutter web on `localhost:8788`, NestJS on `localhost:3000`, a local PostgreSQL, Mailpit for email, files on local disk through signed URLs, and a local sample text when no OpenAI key is set. Supabase stays a possible future PostgreSQL host; the migrations run on plain PostgreSQL. Setup: `backend/CLAUDE.md` and `frontend/CLAUDE.md`.
+
 ## 0. Backend change in v2.0 (read first)
 
 On 29 November 2026 the backend moved from Supabase to a separate **NestJS** service (ADR-0006 – ADR-0010). Product behaviour, business rules, the data model (§5) and every user-facing text are **unchanged**. Where a later section names a Supabase mechanism, read it through this table: the **rule stays**, only **where it runs** changes. Earlier text is kept for history.
@@ -15,7 +19,7 @@ On 29 November 2026 the backend moved from Supabase to a separate **NestJS** ser
 | v1.3 (Supabase) | v2.0 (NestJS) | Decision |
 |---|---|---|
 | Supabase Auth (sign-up, verify, login, reset, JWT) | NestJS auth: argon2id hashes, 15-min access token in memory, 30-day rotating refresh token in an `HttpOnly` `SameSite=Strict` cookie, hashed single-use verify (24 h) and reset (1 h) links, rate-limited routes | ADR-0007 |
-| Supabase Auth emails | SMTP (Mailpit locally, Resend on staging and production). Recipients are still never emailed | ADR-0001, ADR-0007 |
+| Supabase Auth emails | SMTP (Mailpit locally; Resend once hosted, ADR-0013). Recipients are still never emailed | ADR-0001, ADR-0007 |
 | PostgREST tables and RPCs (`seal_capsule`, `mark_capsule_opened`, `mark_notification_read`, `server_time`) | NestJS REST endpoints with the same behaviour and error codes; paths and bodies in the committed `backend/openapi.json` | ADR-0006 |
 | Edge Functions (`generate-message`, `delete-capsule`, `cleanup-orphan-files`, `health`) | NestJS routes and services with the same contracts; `health` stays unauthenticated | ADR-0006 |
 | RLS, column privileges, security-definer helpers (`is_capsule_member`, `can_read_content`) | One `CapsuleAccess` service with the same rules, database `now()` as the only clock, auth guard on every route except sign-up, login, verify, reset and health, request bodies limited to client-writable fields | ADR-0009 |
@@ -25,7 +29,7 @@ On 29 November 2026 the backend moved from Supabase to a separate **NestJS** ser
 | `pg_cron` + `pg_net` + Vault; `cron.job_run_details` | `@nestjs/schedule` inside the backend, one Postgres advisory lock per job, each run recorded in a `job_runs` table that `health` reads | B-6 (29 Nov 2026) |
 | PostgREST error body (ADR-0005) | One shape `{ "error": { "code", "message", "details"? } }` from a global filter, with the project's own codes | ADR-0010 |
 | `supabase_flutter` in the app | `dio` and hand-written repositories against `backend/openapi.json` | 29 Nov 2026 |
-| Supabase projects (staging, production) | Render: always-on Docker service per environment; PostgreSQL on Supabase, one project per environment, database only (ADR-0012); frontend stays on Cloudflare Pages; app and API on subdomains of one owned domain | ADR-0006, ADR-0007, ADR-0012 |
+| Supabase projects (staging, production) | Render: always-on Docker service per environment; PostgreSQL on Supabase, one project per environment, database only (ADR-0012); frontend stays on Cloudflare Pages; app and API on subdomains of one owned domain. **Deferred: the MVP runs on localhost** | ADR-0006, ADR-0007, ADR-0012, ADR-0013 |
 | pgTAP and the Supabase CLI | Backend integration tests through the HTTP API against a real test Postgres; exact local setup is decided in ticket #1 | 29 Nov 2026 |
 | Client receives Supabase URL and anon key | Client receives only the public API base URL; CSP `connect-src` allows the API host, `img-src` the R2 host | ADR-0006 |
 
