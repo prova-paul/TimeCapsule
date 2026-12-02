@@ -73,7 +73,7 @@ _Avoid_: Personal capsule, note to self
 ## Time
 
 **Opening Date**:
-The calendar date the **Owner** chooses for a **Capsule** to open, between 1 day and 10 years ahead. Fixed once the Capsule is **Sealed**.
+The calendar date the **Owner** chooses for a **Capsule** to open, with an optional **Opening Time**; together any future moment up to 10 years ahead. Fixed once the Capsule is **Sealed**.
 _Avoid_: Unlock date, delivery date, open date
 
 **Home Time Zone**:
@@ -84,8 +84,12 @@ _Avoid_: Local time, device time zone
 The **Owner**'s **Home Time Zone** as it was at the moment of **Sealing**, frozen onto the **Capsule**. Later changes to the Home Time Zone never move it.
 _Avoid_: Owner time zone
 
+**Opening Time**:
+The optional hour and minute on the **Opening Date** (24-hour HH:MM); none means midnight (ADR-0017).
+_Avoid_: Unlock time
+
 **Unlock Moment**:
-Midnight at the start of the **Opening Date** in the **Capsule Time Zone**: the exact instant the **Capsule**'s content becomes visible.
+The **Opening Date** at its **Opening Time** (midnight when none) in the **Capsule Time Zone**: the exact instant the **Capsule**'s content becomes visible.
 _Avoid_: Unlock time, release time
 
 ## AI assistance

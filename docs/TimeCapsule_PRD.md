@@ -1,6 +1,6 @@
 # Product Requirements Document (PRD) – MVP
 
-**Version:** 1.3 \| **Date:** 17 November 2026, backend stack amended 29 November 2026 (ADR-0006 – ADR-0010), native Android and iOS apps added 1 December 2026 (ADR-0013, ADR-0015), hosted on Render and Supabase 2 December 2026 (ADR-0016) \| **Scope:** Initial MVP \| **Source:** TimeCapsule Project Plan
+**Version:** 1.4 \| **Date:** 17 November 2026, backend stack amended 29 November 2026 (ADR-0006 – ADR-0010), native Android and iOS apps added 1 December 2026 (ADR-0013, ADR-0015), hosted on Render and Supabase 2 December 2026 (ADR-0016), opening time added 2 December 2026 (ADR-0017) \| **Scope:** Initial MVP \| **Source:** TimeCapsule Project Plan
 
 ## 1. Product Overview
 
@@ -126,13 +126,13 @@
 
 ### FR-05: Future Scheduling and Automatic Unlock
 
-- Users choose an opening date between 1 day and 10 years in the future.
+- Users choose an opening date and, optionally, an opening time (hour and minute): any future moment up to 10 years ahead (ADR-0017).
 
-- The opening date cannot be changed after the capsule is sealed.
+- The opening date and time cannot be changed after the capsule is sealed.
 
 - Sealed capsules show a live countdown until the opening date.
 
-- The capsule unlocks automatically at midnight on the opening date in the owner's time zone.
+- The capsule unlocks automatically at the opening time on the opening date (midnight when no time is chosen) in the owner's time zone.
 
 - Capsules cannot be opened early, even by changing the date or time on the user's device.
 

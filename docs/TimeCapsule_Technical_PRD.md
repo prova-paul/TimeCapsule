@@ -431,7 +431,7 @@ All buckets are private, allow only JPEG/PNG/WebP, and limit files to 10 MB. Sto
 
 ### 7.5 M-05 Scheduling and Unlock
 
-- **Unlock Moment:** unlock_at = opening_date::timestamp AT TIME ZONE capsule_time_zone (local midnight). Example: 1 March 2027, Asia/Dhaka → 2027-02-28 18:00 UTC. seal_capsule copies home_time_zone into capsule_time_zone so later Home Time Zone changes cannot move it (D-04). If DST skips midnight, Postgres uses the first valid local time.
+- **Unlock Moment:** unlock_at = (opening_date + coalesce(opening_time, '00:00'))::timestamp AT TIME ZONE capsule_time_zone (the chosen local time, midnight when none; ADR-0017). Any future moment up to 10 years ahead. Example: 1 March 2027, Asia/Dhaka → 2027-02-28 18:00 UTC. seal_capsule copies home_time_zone into capsule_time_zone so later Home Time Zone changes cannot move it (D-04). If DST skips midnight, Postgres uses the first valid local time.
 
 - **Valid opening date:** opening_date BETWEEN today + 1 AND today + interval '10 years', where today is the server date in the owner's Home Time Zone. Enforce in the date picker and in seal_capsule; drafts may hold any date or none.
 

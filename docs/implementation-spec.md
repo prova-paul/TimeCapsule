@@ -696,6 +696,8 @@ At sealing, the Opening Date SHALL be between today + 1 day and today + 10 years
 
 ### Requirement: Unlock Moment computed and frozen at sealing
 <!-- source: FR-05 · TPRD §7.5 · D-04 · ADR-0003 -->
+> **Amended by ADR-0017 (2 Dec 2026):** an optional Opening Time (`opening_time`, HH:MM, null = midnight) is added to the Opening Date; `unlock_at = (opening_date + coalesce(opening_time, '00:00'))::timestamp AT TIME ZONE capsule_time_zone`, and sealing accepts any future moment up to 10 years ahead (was: tomorrow at the earliest).
+
 `seal_capsule` SHALL copy `home_time_zone` into `capsule_time_zone` and SHALL set `unlock_at = opening_date::timestamp AT TIME ZONE capsule_time_zone`. Later Home Time Zone changes MUST NOT move it. When DST skips midnight, Postgres's first valid local time applies.
 
 #### Scenario: Dhaka midnight
