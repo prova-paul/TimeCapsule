@@ -1,0 +1,13 @@
+.git
+**/node_modules
+**/.env
+**/.dart_tool
+**/build
+backend/dist
+backend/.local-files
+frontend/android
+frontend/ios
+frontend/e2e
+frontend/config/device.json
+supabase
+supabase-ca.crt

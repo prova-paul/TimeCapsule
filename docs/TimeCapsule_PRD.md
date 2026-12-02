@@ -1,10 +1,10 @@
 # Product Requirements Document (PRD) – MVP
 
-**Version:** 1.1 \| **Date:** 17 November 2026, backend stack amended 29 November 2026 (ADR-0006 – ADR-0010) \| **Scope:** Initial MVP \| **Source:** TimeCapsule Project Plan
+**Version:** 1.3 \| **Date:** 17 November 2026, backend stack amended 29 November 2026 (ADR-0006 – ADR-0010), native Android and iOS apps added 1 December 2026 (ADR-0013, ADR-0015), hosted on Render and Supabase 2 December 2026 (ADR-0016) \| **Scope:** Initial MVP \| **Source:** TimeCapsule Project Plan
 
 ## 1. Product Overview
 
-- TimeCapsule is a digital memory web application for writing messages, saving photos, and sealing them into capsules for the user's future self or for others.
+- TimeCapsule is a digital memory application, on the web and as native Android and iOS apps, for writing messages, saving photos, and sealing them into capsules for the user's future self or for others.
 
 - Each capsule has a future opening date; it stays sealed until then and unlocks automatically.
 
@@ -18,14 +18,14 @@
 
 | **Component** | **Technology** | **Role in the product** |
 |----|----|----|
-| **Frontend** | Flutter | Responsive web application for mobile, tablet, and desktop browsers |
+| **Frontend** | Flutter (one codebase) | Responsive web application for mobile, tablet, and desktop browsers, plus native Android and iOS apps with the same features, accounts and data |
 | **Backend** | NestJS | Business logic, access control, and scheduled jobs |
 | **Database** | PostgreSQL | Users, capsules, messages, photos, and notification records |
 | **Authentication** | NestJS (built-in) | Registration, login, email verification, and password recovery |
-| **File Storage** | Cloudflare R2 (local disk during the MVP) | Private storage for cover images, photos, and profile pictures |
+| **File Storage** | Supabase Storage through its S3-compatible API, or Cloudflare R2 (ADR-0016); local disk in development | Private storage for cover images, photos, and profile pictures |
 | **AI Integration** | OpenAI API | Personalized message generation |
 | **Testing** | Playwright | End-to-end testing of user workflows |
-| **Deployment** | Localhost only for the MVP | The app, API, PostgreSQL and Mailpit run on one machine; cloud hosting is a later step (ADR-0013) |
+| **Deployment** | Render + Supabase (ADR-0016) | One Render service serves the web app and the API (`/api`) on its `onrender.com` address; PostgreSQL on Supabase; files on Supabase Storage (S3-compatible; Cloudflare R2 also supported); email through Gmail SMTP. Local development still runs on one machine (ADR-0013) |
 
 ## 2. Problem Statement and Goals
 
@@ -210,7 +210,7 @@
 
 - Notifications are in-app only and appear when the user next opens the app; there are no notification emails, push notifications, or SMS.
 
-- The MVP is a responsive Flutter web application; Flutter accessibility semantics must be enabled so Playwright tests and screen readers can identify elements.
+- The MVP is a responsive Flutter web application plus native Android and iOS apps built from the same Flutter codebase, using the same API, database and user accounts. The mobile layout follows `docs/design/demos/04-mobile-app.html` on every platform. Email links open the web app in the browser rather than the native app (App Links / Universal Links need an own domain); native builds use the local API in development and the hosted API (`config/prod.json`) otherwise. Flutter accessibility semantics must be enabled so Playwright tests and screen readers can identify elements.
 
 ## 7. Non-Functional Requirements
 
@@ -219,7 +219,7 @@
 | **NFR-01** | Security | All traffic uses HTTPS. Passwords are stored only as secure hashes by the backend, and the OpenAI API key stays on the backend. |
 | **NFR-02** | Privacy | Access rules on every table and storage bucket let only the owner and recipient see a capsule, and sealed content stays hidden until unlock. |
 | **NFR-03** | Performance | Screens load within 3 seconds on a 20 Mbps connection, and 95% of AI requests complete within 15 seconds. |
-| **NFR-04** | Responsiveness | Layouts work from 360 px to 1920 px on the latest two versions of Chrome, Safari, Edge, and Firefox. |
+| **NFR-04** | Responsiveness | Layouts work from 360 px to 1920 px on the latest two versions of Chrome, Safari, Edge, and Firefox, and on Android and iOS phones (portrait, safe areas respected). |
 
 ## 8. UI/UX Requirements and Main Screens
 

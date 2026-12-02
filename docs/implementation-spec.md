@@ -17,6 +17,29 @@
 
 The MVP is built and tested on localhost only (ADR-0013). Requirements that name staging, production, Render, Cloudflare Pages, Resend or a Supabase project keep their rule but are **deferred** until hosting returns to scope; until then they apply to the local setup as noted inline. Locally: Flutter web on `localhost:8788`, NestJS on `localhost:3000`, local PostgreSQL, Mailpit, files on disk behind signed URLs, and a marked local sample text when no OpenAI key is set.
 
+## Scope change: hosted on Render and Supabase (2 Dec 2026, read first)
+
+Hosting is back (ADR-0016), without a domain: one Render web service serves the web build at `/` and the API under `/api` (same origin, so the `SameSite=Strict` cookie works, now on path `/api/auth`); PostgreSQL on Supabase (ADR-0012, one project, no staging); files on Supabase Storage (S3 endpoint; R2 still supported); email via Gmail SMTP instead of Resend; native apps use `config/prod.json`. Free plan: sleeps after 15 min (cold start 30–60 s, jobs late while asleep, NFR-03 not met after a sleep). Cloudflare Pages, staging, the approval gate and Resend stay deferred until a domain exists. Local development is unchanged (ADR-0013).
+
+## Scope change: native Android and iOS apps (1 Dec 2026, read first)
+
+The same Flutter codebase now also builds native Android and iOS apps (PRD v1.2, ADR-0013, ADR-0015). Same API, database, accounts and business rules; the web app is unchanged. What differs on native:
+
+| Area | Web | Android / iOS |
+|---|---|---|
+| Refresh token | `HttpOnly` cookie (ADR-0007) | Response body for clients sending `X-Client: native`, kept in `flutter_secure_storage` (ADR-0015) |
+| API base URL | `config/web.json` → `localhost:3000` | `config/android-emulator.json` → `10.0.2.2:3000`, `config/ios-simulator.json` → `localhost:3000`, `config/device.json` → Mac LAN IP (not committed) |
+| Plain HTTP (local only) | n/a | Android: debug manifest `usesCleartextTraffic`; iOS: ATS `NSAllowsLocalNetworking` |
+| Image picking | Browser file chooser | `image_picker` (HEIC converted to JPEG) |
+| Home Time Zone detection | Browser IANA zone | `flutter_timezone` |
+| Timeline view prefs | `localStorage` | `shared_preferences` |
+| Layout | Mobile design (`04-mobile-app.html`) in a centred 440 px column | Same screens, full width, safe areas |
+| Back | Browser history | Android back on any signed-in page except Home goes Home (like the header arrow); on Home it closes the app |
+| Notifications | Loaded when the app opens | Also fetched again when the app comes back from the background (it stays alive there) |
+| Floating bars | 120 px room under the bottom nav / editor bar | Room grows with the system navigation bar; the editor's Save/Seal bar hides while the keyboard is open |
+
+Platform code sits only behind conditional imports (`*_web.dart` / native files) and Riverpod providers; no `kIsWeb` checks in features. Deferred with hosting: App Links / Universal Links (email links open the web app), push notifications (PRD §6.3 keeps notifications in-app only), store releases. Playwright stays web-only; native is checked by Flutter tests and manual runs on emulator, simulator and a phone.
+
 ## Backend change (29 Nov 2026)
 
 The backend is now a separate **NestJS** service; the Flutter app calls only its HTTP API. **Every requirement and scenario below keeps its behaviour.** Where one names a Supabase mechanism (RLS, column privileges, RPC, PostgREST, Edge Function, Storage bucket, `pg_cron`/`pg_net`/Vault, pgTAP, Supabase Auth), apply the replacement in TPRD §0. In short:

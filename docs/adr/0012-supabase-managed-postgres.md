@@ -1,5 +1,7 @@
 # Supabase as managed PostgreSQL only
 
+> **Now in use (ADR-0016, 2 Dec 2026)**, with one project only (no staging yet); the web app is served by the API's Render service instead of Cloudflare Pages.
+
 Deferred by ADR-0013: the MVP uses local PostgreSQL only. This ADR describes the planned host once hosting is back in scope.
 
 Partly supersedes ADR-0006: the NestJS + Drizzle choice stands, but the database is hosted on Supabase instead of Render Postgres. The API stays an always-on Docker service on Render. Supabase is used **only as PostgreSQL**: no Supabase Auth, Data API (PostgREST), Storage, Edge Functions or Realtime. Those stay replaced by ADR-0007 – ADR-0009.
