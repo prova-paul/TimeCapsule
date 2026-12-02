@@ -8,7 +8,7 @@ The phone apps are **not hosted on Render**. They are built on a Mac from the sa
 | Android / iOS, hosted | `config/prod.json` | `https://<service>.onrender.com/api` |
 | Local development | `config/web.json`, `android-emulator.json`, `ios-simulator.json`, `device.json` | `http://…:3000` (no `/api`) |
 
-If Render gives the service another address than `timecapsule.onrender.com`, change `config/prod.json` before building. Release builds only talk HTTPS.
+If Render gives the service another address than `timecapsule-zctu.onrender.com`, change `config/prod.json` before building. Release builds only talk HTTPS.
 
 ## Version number
 

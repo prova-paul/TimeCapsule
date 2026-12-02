@@ -45,7 +45,7 @@ The code must be on GitHub first (the branch Render deploys from).
 
 - Open `https://<service>.onrender.com`: the landing page. Sign up with a real email; the verify email arrives from your Gmail; open the link, log in, **reload**: you stay signed in.
 - Create a capsule with a cover photo: the photo appears in Supabase **Storage → timecapsule**.
-- Phones: if the service address is not `timecapsule.onrender.com`, change `frontend/config/prod.json`, then
+- Phones: if the service address is not `timecapsule-zctu.onrender.com`, change `frontend/config/prod.json`, then
   `flutter build apk --release --dart-define-from-file=config/prod.json`.
 
 ## Good to know (free plans)
