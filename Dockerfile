@@ -6,6 +6,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends git curl unzip 
   && rm -rf /var/lib/apt/lists/*
 RUN git clone --depth 1 --branch 3.47.7 https://github.com/flutter/flutter.git /flutter
 ENV PATH=/flutter/bin:$PATH
+# Render's builder cannot chown; root tar would try to keep the archives' owners and fail.
+ENV TAR_OPTIONS=--no-same-owner
 RUN flutter config --no-analytics --no-cli-animations && flutter precache --web
 WORKDIR /app
 COPY frontend/pubspec.yaml frontend/pubspec.lock ./
